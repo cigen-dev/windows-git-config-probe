@@ -1,0 +1,26 @@
+name: probe
+on: [push, workflow_dispatch]
+jobs:
+  config:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-2022, windows-11-arm, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Before checkout
+        shell: bash
+        run: |
+          git --version; command -v git-lfs && git lfs version || echo "no git-lfs"
+          echo "--- config before checkout"; git config --list --show-origin --show-scope 2>&1 | grep -iE "autocrlf|eol|symlink|filter\.|attributesfile|safecrlf|longpaths|fscache|checkstat|ignorecase|precompose|core\." || true
+          echo "--- env"; env | grep -iE "^GIT_|LFS" || true
+      - uses: actions/checkout@v4
+      - name: After checkout
+        shell: bash
+        run: |
+          echo "--- config after checkout"; git config --list --show-origin --show-scope | grep -iE "autocrlf|eol|symlink|filter\.|attributesfile|safecrlf|lfs|core\." || true
+          echo "--- info/attributes"; cat .git/info/attributes 2>&1 || true
+          echo "--- check-attr"; git check-attr -a -- src/*
+          for f in src/*; do printf '%s ' "$f"; od -An -c "$f" | tr -s ' ' | head -2 | tr '\n' ' '; echo; done
+          echo "--- ls-files --eol"; git ls-files --eol
+          echo "--- status"; git status --porcelain
